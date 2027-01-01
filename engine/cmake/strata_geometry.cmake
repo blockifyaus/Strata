@@ -63,7 +63,7 @@ endif()
 # SpecMoEOff++ PLE batch reads (PleTable::issue_batch_raw / collect_batch_raw, the 256-row stack path of PleReader::issue): the q4_lite shape only,
 # on every backend.  Every other build (Flash-Next, Hy4-Flash GGUF, Ling, Inkling ...) compiles ngram.cpp, ngram.hpp and ple_reader.cpp as they were
 # before (STRATA_Q4_PLE_BATCH_BUILD undefined: PleReader keeps its 64-row stack path).
-if(NOT STRATA_GEOMETRY_FILE AND STRATA_GEOMETRY STREQUAL "q4_lite")
+if(NOT STRATA_GEOMETRY_FILE AND (STRATA_GEOMETRY STREQUAL "q4_lite" OR STRATA_GEOMETRY STREQUAL "agnes"))
   add_compile_definitions(STRATA_Q4_PLE_BATCH_BUILD=1)
 endif()
 # Strix Halo (owner/gpu-strixhalo-q4): -DSTRATA_HALO_Q4_BUILD=ON lets q4_opt_enabled() ask the Strix Halo switch (include/strata/core/halo_q4.hpp) on a HIP q4_lite build
@@ -84,7 +84,7 @@ endif()
 # engine/sycl sets the same definition from its own STRATA_SYCL_Q4S (sycl/CMakeLists.txt).  -DSTRATA_Q4S=OFF leaves it out of a q4_lite build.
 option(STRATA_Q4S "CUDA / HIP q4_lite builds: compile the Qwen4 .strata (Q4S) expert route of the main engine" ON)
 set(STRATA_HAVE_Q4S_BUILD OFF)
-if(STRATA_Q4S AND NOT STRATA_GEOMETRY_FILE AND STRATA_GEOMETRY STREQUAL "q4_lite" AND
+if(STRATA_Q4S AND NOT STRATA_GEOMETRY_FILE AND (STRATA_GEOMETRY STREQUAL "q4_lite" OR STRATA_GEOMETRY STREQUAL "agnes") AND
    (STRATA_ENABLE_CUDA OR STRATA_ENABLE_HIP OR STRATA_HIP_GFX906))
   set(STRATA_HAVE_Q4S_BUILD ON)
   add_compile_definitions(STRATA_HAVE_Q4S=1)
@@ -95,7 +95,7 @@ endif()
 # compiled ONLY into CUDA q4_lite builds (NOT flash_next, NOT HIP/gfx906, NOT Metal/SYCL, NOT CPU-only)
 # so mature Qwen3.8-Flash-Next (strata-engine) and all non-CUDA backends stay 100% untouched.
 set(STRATA_Q4_SM120_FILL_BUILD OFF)
-if(NOT STRATA_GEOMETRY_FILE AND STRATA_GEOMETRY STREQUAL "q4_lite" AND
+if(NOT STRATA_GEOMETRY_FILE AND (STRATA_GEOMETRY STREQUAL "q4_lite" OR STRATA_GEOMETRY STREQUAL "agnes") AND
    STRATA_ENABLE_CUDA AND NOT STRATA_ENABLE_HIP AND NOT STRATA_HIP_GFX906)
   set(STRATA_Q4_SM120_FILL_BUILD ON)
   add_compile_definitions(STRATA_Q4_SM120_FILL=1)
