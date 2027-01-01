@@ -292,10 +292,17 @@ MERGED_DIRECT_SUFFIXES = (
 )
 
 
-def _skip_direct_native(name: str) -> bool:
+def _skip_direct_native(name: str, trunk: int | None) -> bool:
     """C4 (#11090): tensors skipped from dense.bin when indexing an original unsplit Qwen4 GGUF directly
-    (the CUDA/HIP/SYCL loader splits merged tensors on load; blk.40 is the optional MTP draft block)."""
-    return name.startswith("blk.40.") or name.endswith(MERGED_DIRECT_SUFFIXES)
+    (the CUDA/HIP/SYCL loader splits merged tensors on load; the in-file MTP draft block - blk.40 for
+    Qwen4-35B-A3B, blk.48 for Agnes-3.1-Flash - is not part of the trunk index)."""
+    if trunk is None:
+        return name.startswith("blk.40.") or name.endswith(MERGED_DIRECT_SUFFIXES)
+    if name.startswith("blk."):
+        parts = name.split(".", 2)
+        if len(parts) == 3 and parts[1].isdigit() and int(parts[1]) >= trunk:
+            return True
+    return name.endswith(MERGED_DIRECT_SUFFIXES)
 
 
 def index_standalone(src, out, model: Model, compat_bf16: bool = False, *, direct_native: bool = False) -> int:
@@ -306,10 +313,15 @@ def index_standalone(src, out, model: Model, compat_bf16: bool = False, *, direc
               "write the trunk view with terminal/tools/qwen4_split_gguf.py and pack that file")
         return 1
     todo, problems = [], []
+    meta0 = model.files[0].metadata
+    if "qwen4exp.block_count" in meta0:
+        trunk_direct = int(meta0["qwen4exp.block_count"]) - int(meta0.get("qwen4exp.nextn_predict_layers", 0) or 0)
+    else:
+        trunk_direct = None
     for name, (g, t, mm, p) in model.where.items():
         if is_expert(t.name) or t.name in NOT_IN_PACK:
             continue
-        if direct_native and _skip_direct_native(t.name):
+        if direct_native and _skip_direct_native(t.name, trunk_direct):
             continue
         if len(t.shape) > 3:
             print("tensor %s has %d dimensions; the index holds three" % (t.name, len(t.shape)))
