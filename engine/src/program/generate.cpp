@@ -7591,8 +7591,11 @@ int main(int argc, char** argv) {
         strata::execution::EngineSpec spec{};
         spec.settings = {kv_settings.data(), kv_settings.size()};
         spec.provider = active_provider ? &*active_provider : nullptr;
+        // agnes (Agnes-3.1-Flash) is the q4_lite shape with 48 trunk layers: the same qwen4 descriptor applies.
         const bool is_qwen4_geo = kv_geometry.n_embd == 2048 && kv_geometry.n_ff == 512 &&
-                                  kv_geometry.n_layers == 40 && kv_geometry.n_expert == 256;
+                                  (kv_geometry.n_layers == 40 ||
+                                   std::strcmp(strata::core::kGeometryName, "agnes") == 0) &&
+                                  kv_geometry.n_expert == 256;
         if (is_qwen4_geo) {
             spec.model = strata::models::qwen4::kDescriptor;
         }
@@ -25900,7 +25903,8 @@ int main(int argc, char** argv) {
                 }
 #endif
                 stsum.pool_cores = pool.workers();
-                stsum.file_has_draft_layer = (!o.mtp.empty() || !o.draft_model.empty() || wt.find("blk.40.ffn_gate_inp.weight") != nullptr);
+                // the compiled shape's draft block: q4_lite's blk.40, agnes's blk.48 (49 blocks - 1 nextn layer)
+                stsum.file_has_draft_layer = (!o.mtp.empty() || !o.draft_model.empty() || wt.find("blk." + std::to_string(strata::core::kCompiledGeometry.n_layers) + ".ffn_gate_inp.weight") != nullptr);
                 std::fprintf(stderr, "%s\n", strata::program::telemetry::format_start_summary(stsum).c_str());
                 for (const std::string& warn : strata::program::telemetry::start_warnings(stsum))
                     std::fprintf(stderr, "%s\n", warn.c_str());
